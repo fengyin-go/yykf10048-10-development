@@ -11,6 +11,8 @@ from app.services.retry import RetryService
 from app.services.throttle import ThrottleService
 from app.services.worker import WorkerService
 from app.services.routing import RoutingService
+from app.services.handover import HandoverService
+from app.services.routing_approval import RoutingApprovalService
 from app.services.audit import AuditService
 from app.services.blacklist import BlacklistService
 from app.services.quota import QuotaService
@@ -33,6 +35,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "throttle": ThrottleService(),
     "worker": WorkerService(),
     "routing": RoutingService(),
+    "handover": HandoverService(),
+    "routing_approval": RoutingApprovalService(),
     "audit": AuditService(),
     "blacklist": BlacklistService(),
     "quota": QuotaService(),

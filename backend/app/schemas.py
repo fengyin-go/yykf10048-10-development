@@ -29,3 +29,6 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 队列确认入口凭批准号核对接收资格；ref=交班授权/批准号，receiver=在岗接班人。
+    ref: str | None = None
+    receiver: str | None = None

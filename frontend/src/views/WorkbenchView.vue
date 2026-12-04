@@ -9,6 +9,9 @@
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
+        <button v-if="meta.key === 'queue'" class="btn" data-testid="open-receive" type="button" @click="openReceive">
+          交班授权接收
+        </button>
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
@@ -73,14 +76,38 @@
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
-        <label v-for="field in meta.fields" :key="field" class="create-field">
+        <label v-for="field in createFieldList" :key="field" class="create-field">
           <span>{{ field }}</span>
           <input v-model="createValues[field]" :data-testid="`create-${field}`" :required="meta.fields.slice(0, 3).includes(field)" />
         </label>
+        <p v-if="meta.key === 'routing_approval'" class="form-hint">
+          接班人批准请填写交班授权号与在岗归属，系统按授权范围与在岗归属核对；留空授权号表示当班负责人直接批准。
+        </p>
         <div class="page-actions">
           <button class="btn" type="button" @click="showCreate = false">取消</button>
           <button class="btn primary" data-testid="submit-create" type="submit" :disabled="creating">
             {{ creating ? '提交中…' : '确认登记' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div v-if="showReceive" class="modal-backdrop" data-testid="receive-modal">
+      <form class="modal" @submit.prevent="submitReceive">
+        <h3>队列确认 · 交班授权接收</h3>
+        <p class="form-hint">在队列确认入口凭交班授权单核对接收资格，接收结果回写批准台账并保留原批准者。</p>
+        <label class="create-field">
+          <span>原批准号（AP-x）</span>
+          <input v-model="receiveForm.ref" data-testid="receive-ref" placeholder="例如 AP-2" required />
+        </label>
+        <label class="create-field">
+          <span>接班接收人</span>
+          <input v-model="receiveForm.receiver" data-testid="receive-receiver" placeholder="在岗接班人" required />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="showReceive = false">取消</button>
+          <button class="btn primary" data-testid="submit-receive" type="submit" :disabled="receiving">
+            {{ receiving ? '核对中…' : '核对并接收' }}
           </button>
         </div>
       </form>
@@ -101,6 +128,7 @@ import {
   downloadEntries,
   listEntries,
   moduleMeta,
+  receiveByHandover,
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
@@ -114,7 +142,15 @@ const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
+const createFieldList = meta.createFields ?? meta.fields
 const createValues = ref<Record<string, string>>({})
+const showReceive = ref(false)
+const receiving = ref(false)
+const receiveForm = ref<{ queueId: number; ref: string; receiver: string }>({
+  queueId: 0,
+  ref: '',
+  receiver: '',
+})
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -145,9 +181,38 @@ async function exportRows() {
 }
 
 function openCreate() {
-  createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
+  createValues.value = Object.fromEntries(createFieldList.map((field) => [field, '']))
   errorMessage.value = ''
   showCreate.value = true
+}
+
+function openReceive() {
+  receiveForm.value = { queueId: rows.value[0]?.id ? Number(rows.value[0].id) : 0, ref: '', receiver: '' }
+  errorMessage.value = ''
+  showReceive.value = true
+}
+
+async function submitReceive() {
+  if (!receiveForm.value.queueId) {
+    errorMessage.value = '当前没有可接收的队列，请先登记队列'
+    return
+  }
+  receiving.value = true
+  errorMessage.value = ''
+  try {
+    const result = await receiveByHandover(
+      receiveForm.value.queueId,
+      receiveForm.value.ref.trim(),
+      receiveForm.value.receiver.trim(),
+    )
+    if (!result.ok) throw new Error(result.message)
+    showReceive.value = false
+    await reload()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '交班接收失败'
+  } finally {
+    receiving.value = false
+  }
 }
 
 async function submitCreate() {

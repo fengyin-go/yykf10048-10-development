@@ -38,11 +38,30 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  extra: { ref?: string; receiver?: string } = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, ...extra }),
   })
+  return await response.json()
+}
+
+export async function receiveByHandover(
+  queueId: number,
+  approvalNo: string,
+  receiver: string,
+): Promise<ActionResult> {
+  const response = await request(`/api/queues/${queueId}/receive`, {
+    method: 'POST',
+    body: JSON.stringify({ approval_no: approvalNo, receiver }),
+  })
+  return await response.json()
+}
+
+export async function fetchApproval(approvalNo: string): Promise<{ ok: boolean; message?: string; entry?: EntryRow }> {
+  const response = await request(`/api/handover/approvals/${encodeURIComponent(approvalNo)}`)
+  if (!response.ok) throw new Error('批准台账读取失败')
   return await response.json()
 }
 
